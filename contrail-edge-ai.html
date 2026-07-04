@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CONTRAIL-EDGE // Onboard Sustainability Advisory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://cdnjs.cloudflare.com/ajax/libs/JetBrains-Mono/2.304/index.css');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+:root{
+  --bg-0:#eef8ff;
+  --bg-1:#dbf0ff;
+  --panel:rgba(255,255,255,0.62);
+  --panel-hi:rgba(255,255,255,0.8);
+  --border:rgba(2,132,199,0.16);
+  --border-hi:rgba(2,132,199,0.45);
+  --sky:#0284c7;
+  --cyan:#0891b2;
+  --text:#0b2946;
+  --text-dim:#5b7d99;
+  --amber:#c2760a;
+  --danger:#dc2626;
+  --safe:#059669;
+  --mono:'JetBrains Mono', monospace;
+  --disp:'Space Grotesk', sans-serif;
+  --body:'Inter', sans-serif;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  background:
+    radial-gradient(ellipse at 15% -10%, rgba(56,189,248,0.28), transparent 55%),
+    radial-gradient(ellipse at 90% 5%, rgba(8,145,178,0.16), transparent 50%),
+    radial-gradient(ellipse at 50% 100%, rgba(2,132,199,0.10), transparent 60%),
+    linear-gradient(180deg, var(--bg-0), var(--bg-1));
+  color:var(--text);
+  font-family:var(--body);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+::selection{background:rgba(2,132,199,0.25);}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:rgba(2,132,199,0.3);border-radius:4px;}
+
+/* ---------- HEADER / TELEMETRY TICKER ---------- */
+.topbar{
+  position:sticky; top:0; z-index:50;
+  background:rgba(255,255,255,0.78);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+  box-shadow:0 4px 20px rgba(2,132,199,0.06);
+}
+.brandrow{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 24px 10px;
+}
+.brand{display:flex; align-items:center; gap:12px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:10px;
+  background:linear-gradient(135deg, var(--sky), var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--disp); font-weight:700; color:#ffffff; font-size:16px;
+  box-shadow:0 4px 18px rgba(2,132,199,0.4);
+}
+.brand-text h1{
+  font-family:var(--disp); font-size:17px; letter-spacing:0.5px; font-weight:700;
+}
+.brand-text span{
+  font-family:var(--mono); font-size:10.5px; color:var(--text-dim); letter-spacing:1.5px; text-transform:uppercase;
+}
+.livepill{
+  display:flex; align-items:center; gap:7px;
+  font-family:var(--mono); font-size:11px; color:var(--safe); font-weight:600;
+  border:1px solid rgba(5,150,105,0.3); background:rgba(5,150,105,0.09);
+  padding:5px 11px; border-radius:20px;
+}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--safe); box-shadow:0 0 8px rgba(5,150,105,0.6); animation:pulse 1.6s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+.ticker{
+  display:flex; gap:0; overflow-x:auto; padding:0 24px 12px; scrollbar-width:none;
+}
+.ticker::-webkit-scrollbar{display:none;}
+.tick{
+  font-family:var(--mono); white-space:nowrap; padding:0 18px; border-right:1px solid var(--border);
+  display:flex; flex-direction:column; gap:2px; min-width:max-content;
+}
+.tick:last-child{border-right:none;}
+.tick label{font-size:9.5px; color:var(--text-dim); letter-spacing:1px; text-transform:uppercase;}
+.tick b{font-size:14px; font-weight:600; color:var(--text);}
+.tick b.hl{color:var(--sky);}
+
+/* ---------- TAB NAV ---------- */
+.tabnav{
+  display:flex; gap:4px; padding:10px 24px; overflow-x:auto;
+  border-bottom:1px solid var(--border); background:rgba(255,255,255,0.4);
+}
+.tabbtn{
+  font-family:var(--mono); font-size:11.5px; letter-spacing:0.5px; font-weight:500;
+  color:var(--text-dim); background:transparent; border:1px solid transparent;
+  padding:8px 14px; border-radius:8px; cursor:pointer; white-space:nowrap;
+  transition:all .15s;
+}
+.tabbtn:hover{color:var(--sky); background:rgba(2,132,199,0.08);}
+.tabbtn.active{
+  color:#ffffff; background:linear-gradient(135deg, var(--sky), var(--cyan)); border-color:transparent;
+  box-shadow:0 3px 10px rgba(2,132,199,0.3);
+}
+
+/* ---------- LAYOUT ---------- */
+.wrap{max-width:1400px; margin:0 auto; padding:22px 24px 60px;}
+.tabpanel{display:none; animation:fadein .25s ease;}
+.tabpanel.active{display:block;}
+@keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+.grid{display:grid; gap:16px;}
+.g-2{grid-template-columns:1.3fr 1fr;}
+.g-3{grid-template-columns:repeat(3,1fr);}
+.g-4{grid-template-columns:repeat(4,1fr);}
+@media(max-width:980px){.g-2,.g-3,.g-4{grid-template-columns:1fr;}}
+
+.card{
+  background:var(--panel); border:1px solid var(--border); border-radius:14px;
+  padding:18px; backdrop-filter:blur(10px);
+  box-shadow:0 8px 30px rgba(2,132,199,0.10), 0 1px 2px rgba(2,132,199,0.06);
+}
+.card h3{
+  font-family:var(--disp); font-size:13.5px; font-weight:600; letter-spacing:0.3px;
+  display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;
+  color:var(--text);
+}
+.card h3 small{font-family:var(--mono); font-size:9.5px; color:var(--text-dim); font-weight:400; letter-spacing:1px;}
+.eyebrow{font-family:var(--mono); font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--sky); margin-bottom:6px;}
+
+/* risk badge */
+.badge{
+  font-family:var(--mono); font-size:11px; padding:4px 10px; border-radius:20px; font-weight:600;
+}
+.badge.low{color:var(--safe); background:rgba(5,150,105,0.1); border:1px solid rgba(5,150,105,0.3);}
+.badge.med{color:var(--amber); background:rgba(194,118,10,0.1); border:1px solid rgba(194,118,10,0.3);}
+.badge.high{color:var(--danger); background:rgba(220,38,38,0.1); border:1px solid rgba(220,38,38,0.3);}
+
+.bignum{font-family:var(--mono); font-weight:700; font-size:40px; line-height:1;}
+.bignum.sky{color:var(--sky);}
+.sub{font-size:11.5px; color:var(--text-dim); margin-top:4px;}
+
+.barbg{height:8px; border-radius:6px; background:rgba(2,132,199,0.09); overflow:hidden; margin-top:8px;}
+.barfill{height:100%; border-radius:6px; transition:width .6s ease;}
+
+/* ---------- ISSR SIGNATURE VISUAL ---------- */
+.issr-wrap{position:relative;}
+#issrSvg{width:100%; height:260px; display:block;}
+.issr-legend{display:flex; gap:16px; margin-top:8px; flex-wrap:wrap;}
+.issr-legend span{font-family:var(--mono); font-size:10px; color:var(--text-dim); display:flex; align-items:center; gap:6px;}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block; border:1px solid rgba(2,132,199,0.25);}
+
+/* explanation panel */
+.explain-line{
+  display:flex; gap:10px; padding:9px 0; border-bottom:1px dashed rgba(2,132,199,0.16);
+  font-size:12.5px; color:var(--text-dim); line-height:1.5;
+}
+.explain-line:last-child{border-bottom:none;}
+.explain-line b{color:var(--text); font-weight:600;}
+.explain-dot{color:var(--sky); font-weight:700;}
+
+/* buttons */
+.btn{
+  font-family:var(--mono); font-size:11px; letter-spacing:0.5px; padding:9px 15px; border-radius:9px;
+  border:1px solid var(--border-hi); background:rgba(2,132,199,0.1); color:var(--sky); cursor:pointer;
+  font-weight:600; transition:all .15s;
+}
+.btn:hover{background:rgba(2,132,199,0.2);}
+.btn.ghost{border-color:var(--border); background:rgba(255,255,255,0.5); color:var(--text-dim);}
+.btn.ghost:hover{color:var(--text); border-color:var(--border-hi);}
+.btnrow{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+
+/* decision options */
+.opt{
+  border:1px solid var(--border); border-radius:12px; padding:14px; position:relative;
+  background:rgba(255,255,255,0.55); transition:all .2s;
+}
+.opt.rec{border-color:var(--sky); background:rgba(2,132,199,0.08); box-shadow:0 0 0 1px rgba(2,132,199,0.22), 0 8px 20px rgba(2,132,199,0.14);}
+.opt-tag{
+  position:absolute; top:-10px; right:14px; font-family:var(--mono); font-size:9.5px;
+  background:linear-gradient(135deg, var(--sky), var(--cyan)); color:#ffffff; padding:2px 9px; border-radius:20px; font-weight:700; letter-spacing:0.5px;
+}
+.opt h4{font-size:13px; margin-bottom:10px; font-family:var(--disp);}
+.opt-row{display:flex; justify-content:space-between; font-family:var(--mono); font-size:11.5px; margin-top:6px; color:var(--text-dim);}
+.opt-row b{color:var(--text);}
+
+.rec-banner{
+  margin-top:16px; padding:14px 16px; border-radius:12px;
+  background:linear-gradient(90deg, rgba(2,132,199,0.14), rgba(8,145,178,0.06));
+  border:1px solid var(--border-hi); font-size:12.5px; line-height:1.6;
+}
+.rec-banner b{color:var(--sky);}
+
+/* history table */
+table{width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11.5px;}
+th{text-align:left; padding:8px 10px; color:var(--text-dim); font-weight:500; border-bottom:1px solid var(--border); font-size:10px; letter-spacing:0.5px; text-transform:uppercase;}
+td{padding:7px 10px; border-bottom:1px solid rgba(2,132,199,0.08);}
+tr:hover td{background:rgba(2,132,199,0.06);}
+
+#map{height:420px; border-radius:12px; z-index:1;}
+.chartbox{height:230px; position:relative;}
+
+.monitor-item{display:flex; justify-content:space-between; align-items:center; padding:11px 0; border-bottom:1px dashed rgba(2,132,199,0.12);}
+.monitor-item:last-child{border:none;}
+.monitor-item label{font-size:12px; color:var(--text-dim);}
+.monitor-item b{font-family:var(--mono); font-size:13px;}
+
+.vs-col{text-align:center; padding:16px; border-radius:12px;}
+.vs-col.edge{background:rgba(5,150,105,0.08); border:1px solid rgba(5,150,105,0.3);}
+.vs-col.cloud{background:rgba(220,38,38,0.08); border:1px solid rgba(220,38,38,0.3);}
+.vs-num{font-family:var(--mono); font-weight:700; font-size:32px;}
+.vs-col.edge .vs-num{color:var(--safe);}
+.vs-col.cloud .vs-num{color:var(--danger);}
+
+.footnote{font-size:11px; color:var(--text-dim); margin-top:16px; line-height:1.6; border-top:1px solid var(--border); padding-top:12px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brandrow">
+    <div class="brand">
+      <div class="brand-mark">✈</div>
+      <div class="brand-text">
+        <h1>CONTRAIL-EDGE</h1>
+        <span>Onboard Sustainability Advisory · Edge AI</span>
+      </div>
+    </div>
+    <div class="livepill"><span class="dot"></span>EDGE INFERENCE ACTIVE — 0% CLOUD</div>
+  </div>
+  <div class="ticker" id="ticker"></div>
+  <div class="tabnav" id="tabnav">
+    <button class="tabbtn active" data-tab="overview">01 · FLIGHT & PREDICTION</button>
+    <button class="tabbtn" data-tab="decision">02 · DECISION ENGINE</button>
+    <button class="tabbtn" data-tab="impact">03 · CLIMATE IMPACT</button>
+    <button class="tabbtn" data-tab="map">04 · FLIGHT MAP</button>
+    <button class="tabbtn" data-tab="analytics">05 · ANALYTICS</button>
+    <button class="tabbtn" data-tab="history">06 · FLIGHT HISTORY</button>
+    <button class="tabbtn" data-tab="monitor">07 · EDGE MONITOR</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ===================== OVERVIEW / PREDICTION ===================== -->
+  <div class="tabpanel active" id="tab-overview">
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Ice-Supersaturated Region (ISSR) Cross-Section <small>SCHMIDT-APPLEMAN MODEL</small></h3>
+        <div class="issr-wrap">
+          <svg id="issrSvg" viewBox="0 0 600 260"></svg>
+        </div>
+        <div class="issr-legend">
+          <span><i class="sw" style="background:rgba(56,189,248,0.35)"></i>Ice-supersaturated band (contrail-forming)</span>
+          <span><i class="sw" style="background:rgba(52,211,153,0.3)"></i>Safe / sub-saturated air</span>
+          <span><i class="sw" style="background:#fbbf24"></i>Current aircraft position</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Contrail Formation Prediction <small>PROCESSED LOCALLY ON EDGE DEVICE</small></h3>
+        <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+          <div>
+            <div class="bignum sky" id="riskNum">--</div>
+            <div class="sub">Contrail Risk Score</div>
+          </div>
+          <span class="badge" id="riskBadge">—</span>
+        </div>
+        <div class="barbg"><div class="barfill" id="riskBar" style="width:0%;background:var(--sky);"></div></div>
+
+        <div class="grid g-3" style="margin-top:16px;">
+          <div>
+            <div class="sub">Persistence</div>
+            <b style="font-family:var(--mono); font-size:15px;" id="persistNum">—</b>
+          </div>
+          <div>
+            <div class="sub">Confidence</div>
+            <b style="font-family:var(--mono); font-size:15px;" id="confNum">—</b>
+          </div>
+          <div>
+            <div class="sub">Inference Time</div>
+            <b style="font-family:var(--mono); font-size:15px; color:var(--safe);" id="infNum">—</b>
+          </div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <div class="eyebrow">AI Explanation</div>
+          <div id="explainBox"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g-4" style="margin-top:16px;">
+      <div class="card"><div class="eyebrow">Altitude</div><div class="bignum" style="font-size:26px;" id="s-alt">—</div></div>
+      <div class="card"><div class="eyebrow">Outside Air Temp</div><div class="bignum" style="font-size:26px;" id="s-temp">—</div></div>
+      <div class="card"><div class="eyebrow">Relative Humidity</div><div class="bignum" style="font-size:26px;" id="s-hum">—</div></div>
+      <div class="card"><div class="eyebrow">Wind</div><div class="bignum" style="font-size:26px;" id="s-wind">—</div></div>
+    </div>
+  </div>
+
+  <!-- ===================== DECISION ENGINE ===================== -->
+  <div class="tabpanel" id="tab-decision">
+    <div class="card">
+      <h3>Route & Altitude Options <small>EVALUATED EVERY 3s ONBOARD</small></h3>
+      <div class="grid g-4" id="optionsGrid"></div>
+      <div class="rec-banner" id="recBanner"></div>
+    </div>
+  </div>
+
+  <!-- ===================== ENVIRONMENTAL IMPACT ===================== -->
+  <div class="tabpanel" id="tab-impact">
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Climate Impact Comparison</h3>
+        <div style="display:flex; gap:30px; align-items:flex-end; margin-top:6px;">
+          <div>
+            <div class="sub">Current Path Impact</div>
+            <div class="bignum" style="color:var(--danger);" id="impCurrent">—</div>
+          </div>
+          <div style="font-family:var(--mono); color:var(--text-dim); font-size:22px;">→</div>
+          <div>
+            <div class="sub">Optimized Impact</div>
+            <div class="bignum" style="color:var(--safe);" id="impOptim">—</div>
+          </div>
+        </div>
+        <div class="barbg"><div class="barfill" id="impBarCurrent" style="background:var(--danger); width:0%"></div></div>
+        <div class="barbg"><div class="barfill" id="impBarOptim" style="background:var(--safe); width:0%"></div></div>
+        <div class="grid g-3" style="margin-top:18px;">
+          <div><div class="sub">Contrail Reduction</div><b style="font-family:var(--mono); font-size:18px; color:var(--safe);" id="impReduction">—</b></div>
+          <div><div class="sub">Fuel Penalty</div><b style="font-family:var(--mono); font-size:18px; color:var(--amber);" id="impFuel">—</b></div>
+          <div><div class="sub">Est. CO₂ (this leg)</div><b style="font-family:var(--mono); font-size:18px;" id="impCo2">—</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Why This Matters</h3>
+        <p style="font-size:12.5px; color:var(--text-dim); line-height:1.7;">
+          Persistent contrails form cirrus-like clouds that trap outgoing longwave radiation. Research estimates aviation-induced cloudiness contributes a warming effect comparable to, or exceeding, the industry's cumulative CO₂ emissions to date. Unlike CO₂, the effect is short-lived and highly route/altitude dependent — meaning a small onboard adjustment can eliminate most of the warming impact of a given flight, at a fuel cost far below rerouting around weather.
+        </p>
+        <div class="footnote">This module estimates net benefit as (contrail radiative forcing avoided) vs. (marginal fuel burn), and only recommends action when the ratio clearly favors intervention.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MAP ===================== -->
+  <div class="tabpanel" id="tab-map">
+    <div class="card">
+      <h3>Live Flight Position & Weather Overlay <small>ISSR ZONES SHOWN IN CYAN</small></h3>
+      <div id="map"></div>
+    </div>
+  </div>
+
+  <!-- ===================== ANALYTICS ===================== -->
+  <div class="tabpanel" id="tab-analytics">
+    <div class="grid g-2">
+      <div class="card"><h3>Contrail Risk & Climate Impact (%)</h3><div class="chartbox"><canvas id="chartRisk"></canvas></div></div>
+      <div class="card"><h3>Altitude (ft) & Fuel Flow (%)</h3><div class="chartbox"><canvas id="chartFuel"></canvas></div></div>
+      <div class="card"><h3>Temperature (°C) & Humidity (%)</h3><div class="chartbox"><canvas id="chartWx"></canvas></div></div>
+      <div class="card"><h3>Edge Inference Time (ms) & Confidence (%)</h3><div class="chartbox"><canvas id="chartInf"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- ===================== HISTORY ===================== -->
+  <div class="tabpanel" id="tab-history">
+    <div class="card">
+      <h3>Prediction & Decision Log
+        <button class="btn" id="exportCsv" style="margin-left:auto;">⬇ EXPORT CSV</button>
+      </h3>
+      <div style="overflow-x:auto; max-height:480px; overflow-y:auto;">
+        <table>
+          <thead><tr><th>Time</th><th>Lat,Lon</th><th>Contrail Risk</th><th>Action</th><th>Fuel Δ</th><th>Climate Impact</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== EDGE MONITOR ===================== -->
+  <div class="tabpanel" id="tab-monitor">
+    <div class="grid g-2">
+      <div class="card">
+        <h3>Edge Compute Status</h3>
+        <div class="monitor-item"><label>CPU Usage</label><b id="m-cpu">—</b></div>
+        <div class="monitor-item"><label>Memory Usage</label><b id="m-mem">—</b></div>
+        <div class="monitor-item"><label>Model Size</label><b id="m-model">2.4 MB (TFLite, quantized)</b></div>
+        <div class="monitor-item"><label>Power Consumption</label><b id="m-power">—</b></div>
+        <div class="monitor-item"><label>Frames / Predictions per sec</label><b id="m-fps">—</b></div>
+        <div class="monitor-item"><label>Cloud Usage</label><b style="color:var(--safe);">0%</b></div>
+        <div class="monitor-item"><label>Local Processing</label><b style="color:var(--sky);">100%</b></div>
+        <div class="btnrow">
+          <button class="btn ghost" id="explainBtn">Edge AI Explanation</button>
+          <button class="btn ghost" id="compareBtn">Compare with Cloud AI</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Edge vs. Cloud Latency</h3>
+        <div class="grid g-2">
+          <div class="vs-col edge">
+            <div class="sub">EDGE AI (onboard)</div>
+            <div class="vs-num" id="vsEdge">18 ms</div>
+            <div class="sub">Works with zero connectivity</div>
+          </div>
+          <div class="vs-col cloud">
+            <div class="sub">CLOUD AI (uplink)</div>
+            <div class="vs-num" id="vsCloud">312 ms</div>
+            <div class="sub" id="cloudStatus">Requires SATCOM link</div>
+          </div>
+        </div>
+        <div class="footnote">Cruise-altitude SATCOM links average 250–400ms round trip and degrade or drop over oceanic/polar routes. A 500ms decision window at 900 km/h covers ~125 meters of travel — onboard inference removes that latency entirely.</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h3>Future Scope</h3>
+      <div class="grid g-3">
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Integration with real aircraft weather radar & sensor buses (ARINC 429/629)</span></div>
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Satellite humidity/temperature feeds to correct short-range forecast error</span></div>
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Direct advisory link into Flight Management System & ATC clearance requests</span></div>
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Federated fleet-wide learning — model improves without raw flight data leaving the aircraft</span></div>
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Reinforcement learning for continuous route/altitude optimization across a flight</span></div>
+        <div class="explain-line"><span class="explain-dot">▸</span><span>Digital twin integration to validate advisories against airframe-specific fuel burn curves</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ================= STATE ================= */
+const route = [
+  {lat:40.6413, lon:-73.7781}, // JFK
+  {lat:47.6, lon:-50.0},
+  {lat:51.0, lon:-30.0},
+  {lat:53.5, lon:-10.0},
+  {lat:51.4700, lon:-0.4543}  // LHR
+];
+let routeProgress = 0.08;
+let tickCount = 0;
+
+let state = {
+  altitude: 34000,
+  temp: -52,
+  humidity: 68,
+  wind: 55,
+  windDir: 260,
+  speed: 860,
+  fuelRemaining: 78,
+  fuelFlow: 100,
+  lat: route[0].lat,
+  lon: route[0].lon
+};
+
+const history = [];
+const MAX_HISTORY = 400;
+const seriesCap = 24;
+const series = {labels:[], risk:[], climate:[], alt:[], fuel:[], temp:[], hum:[], inf:[], conf:[]};
+
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+/* ================= AI MODEL (simulated onboard TFLite inference) ================= */
+function runEdgeInference(s){
+  // Simplified Schmidt-Appleman-inspired scoring:
+  // contrails persist when temp is very cold AND ambient humidity exceeds the ice-saturation threshold at that altitude.
+  const coldFactor = clamp((-s.temp - 34) * 3.4, 0, 100);
+  const humidFactor = clamp((s.humidity - 55) * 1.9, 0, 100);
+  const noise = rand(-4,4);
+  const risk = clamp(coldFactor*0.55 + humidFactor*0.45 + noise, 0, 100);
+
+  const persistence = clamp(risk/100*38 + rand(-3,5), 0, 45);
+  const climateImpact = clamp(risk*0.92 + rand(-4,4), 0, 100);
+  const confidence = clamp(90 + rand(-3,7), 80, 99);
+  const inferenceMs = rand(11, 24);
+
+  let level = 'low';
+  if(risk >= 66) level = 'high';
+  else if(risk >= 33) level = 'med';
+
+  return {risk, persistence, climateImpact, confidence, inferenceMs, level, coldFactor, humidFactor};
+}
+
+function buildExplanation(s, pred){
+  const lines = [];
+  if(s.temp < -40){
+    lines.push(`Outside air temperature is <b>${s.temp.toFixed(1)}°C</b> — below the -40°C threshold where jet exhaust ice crystals can nucleate.`);
+  } else {
+    lines.push(`Outside air temperature is <b>${s.temp.toFixed(1)}°C</b> — approaching the threshold for ice crystal nucleation.`);
+  }
+  if(s.humidity > 60){
+    lines.push(`Relative humidity of <b>${s.humidity.toFixed(0)}%</b> indicates air near or above ice saturation at this altitude.`);
+  } else {
+    lines.push(`Relative humidity of <b>${s.humidity.toFixed(0)}%</b> is below the ice-supersaturation threshold — lower persistence risk.`);
+  }
+  if(pred.level === 'high'){
+    lines.push(`Atmospheric conditions are <b>favorable for a persistent contrail</b> lasting ~${pred.persistence.toFixed(0)} minutes.`);
+    lines.push(`Recommended adjustment moves the aircraft out of the ice-supersaturated layer shown in the cross-section.`);
+  } else if(pred.level === 'med'){
+    lines.push(`Conditions show a <b>moderate chance</b> of short-lived contrail formation. Monitoring — no action required yet.`);
+  } else {
+    lines.push(`Air is <b>sub-saturated</b> with respect to ice. Any contrail formed would dissipate quickly.`);
+  }
+  return lines;
+}
+
+/* ================= DECISION ENGINE ================= */
+function buildOptions(s, pred){
+  const opts = [
+    {label:'Maintain Current Path', dAlt:0, dRoute:'—', fuelDelta:0.0, riskMultiplier:1.0},
+    {label:'Climb 500 ft', dAlt:500, dRoute:'—', fuelDelta: rand(0.3,0.5), riskMultiplier: rand(0.10,0.22)},
+    {label:'Descend 400 ft', dAlt:-400, dRoute:'—', fuelDelta: rand(0.5,0.7), riskMultiplier: rand(0.20,0.32)},
+    {label:'Deviate 2° Left', dAlt:0, dRoute:'2° left', fuelDelta: rand(0.7,0.95), riskMultiplier: rand(0.08,0.16)}
+  ];
+  opts.forEach(o=>{
+    o.riskAfter = clamp(pred.risk * o.riskMultiplier + rand(-2,2), 0, 100);
+    o.reduction = clamp(pred.risk - o.riskAfter, 0, 100);
+    // efficiency score: reduction achieved per unit fuel cost (avoid divide by zero)
+    o.efficiency = o.reduction / Math.max(o.fuelDelta, 0.05);
+  });
+  // best = highest efficiency among options that actually reduce risk meaningfully, unless risk is already low
+  let best;
+  if(pred.risk < 30){
+    best = opts[0];
+  } else {
+    best = opts.slice(1).reduce((a,b)=> b.efficiency > a.efficiency ? b : a);
+  }
+  return {opts, best};
+}
+
+/* ================= ISSR CROSS-SECTION SVG ================= */
+const svgNS = "http://www.w3.org/2000/svg";
+function renderISSR(s, pred){
+  const svg = document.getElementById('issrSvg');
+  svg.innerHTML = '';
+  const W=600, H=260;
+
+  // background sky gradient
+  const defs = document.createElementNS(svgNS,'defs');
+  defs.innerHTML = `
+    <linearGradient id="skygrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0c3a5c"/>
+      <stop offset="100%" stop-color="#1a6ea8"/>
+    </linearGradient>`;
+  svg.appendChild(defs);
+
+  const bg = document.createElementNS(svgNS,'rect');
+  bg.setAttribute('x',0); bg.setAttribute('y',0); bg.setAttribute('width',W); bg.setAttribute('height',H);
+  bg.setAttribute('fill','url(#skygrad)'); bg.setAttribute('rx',10);
+  svg.appendChild(bg);
+
+  // altitude bands: 30000-40000ft mapped to y 20-240 (inverted, higher alt = lower y)
+  const altMin=30000, altMax=40000;
+  const yFor = (alt)=> 240 - ((alt-altMin)/(altMax-altMin))*220;
+
+  // ISSR band position depends on humidity/temp: center around a "saturation altitude"
+  const issrCenter = altMin + (pred.humidFactor/100)*8000 + 1000;
+  const issrHalfWidth = 900 + pred.coldFactor*6;
+  const issrTop = yFor(issrCenter+issrHalfWidth);
+  const issrBottom = yFor(issrCenter-issrHalfWidth);
+
+  const issrRect = document.createElementNS(svgNS,'rect');
+  issrRect.setAttribute('x',20); issrRect.setAttribute('y',issrTop);
+  issrRect.setAttribute('width', W-40); issrRect.setAttribute('height', issrBottom-issrTop);
+  issrRect.setAttribute('fill', pred.level==='high' ? 'rgba(56,189,248,0.30)' : 'rgba(56,189,248,0.14)');
+  issrRect.setAttribute('stroke','rgba(56,189,248,0.5)'); issrRect.setAttribute('stroke-dasharray','4 3');
+  svg.appendChild(issrRect);
+
+  const label = document.createElementNS(svgNS,'text');
+  label.setAttribute('x',30); label.setAttribute('y', (issrTop+issrBottom)/2 + 4);
+  label.setAttribute('fill','#7dd3fc'); label.setAttribute('font-size','10'); label.setAttribute('font-family','JetBrains Mono, monospace');
+  label.textContent = 'ICE-SUPERSATURATED REGION';
+  svg.appendChild(label);
+
+  // altitude gridlines
+  for(let a=altMin; a<=altMax; a+=2000){
+    const y = yFor(a);
+    const line = document.createElementNS(svgNS,'line');
+    line.setAttribute('x1',20); line.setAttribute('x2',W-20); line.setAttribute('y1',y); line.setAttribute('y2',y);
+    line.setAttribute('stroke','rgba(255,255,255,0.06)');
+    svg.appendChild(line);
+    const t = document.createElementNS(svgNS,'text');
+    t.setAttribute('x', W-16); t.setAttribute('y', y+3); t.setAttribute('text-anchor','end');
+    t.setAttribute('fill','#4d7aa0'); t.setAttribute('font-size','9'); t.setAttribute('font-family','JetBrains Mono, monospace');
+    t.textContent = a.toLocaleString()+'ft';
+    svg.appendChild(t);
+  }
+
+  // aircraft marker
+  const planeY = yFor(s.altitude);
+  const planeX = 300 + Math.sin(tickCount/3)*40;
+  const inZone = planeY >= issrTop && planeY <= issrBottom;
+
+  const glow = document.createElementNS(svgNS,'circle');
+  glow.setAttribute('cx',planeX); glow.setAttribute('cy',planeY); glow.setAttribute('r',16);
+  glow.setAttribute('fill', inZone ? 'rgba(251,191,36,0.25)' : 'rgba(52,211,153,0.2)');
+  svg.appendChild(glow);
+
+  const plane = document.createElementNS(svgNS,'text');
+  plane.setAttribute('x',planeX); plane.setAttribute('y',planeY+5);
+  plane.setAttribute('text-anchor','middle'); plane.setAttribute('font-size','20');
+  plane.textContent = '✈';
+  plane.setAttribute('fill', inZone ? '#fbbf24' : '#34d399');
+  svg.appendChild(plane);
+
+  const planeLabel = document.createElementNS(svgNS,'text');
+  planeLabel.setAttribute('x',planeX); planeLabel.setAttribute('y',planeY-16);
+  planeLabel.setAttribute('text-anchor','middle'); planeLabel.setAttribute('font-size','9');
+  planeLabel.setAttribute('font-family','JetBrains Mono, monospace');
+  planeLabel.setAttribute('fill', inZone ? '#fbbf24' : '#34d399');
+  planeLabel.textContent = s.altitude.toLocaleString()+' ft — '+(inZone?'IN ISSR':'CLEAR');
+  svg.appendChild(planeLabel);
+}
+
+/* ================= MAP ================= */
+let map, planeMarker, riskCircle, routeLine;
+function initMap(){
+  map = L.map('map', {zoomControl:true, attributionControl:false}).setView([49,-30], 4);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:8}).addTo(map);
+  const latlngs = route.map(p=>[p.lat,p.lon]);
+  routeLine = L.polyline(latlngs, {color:'#0284c7', weight:2, opacity:0.55, dashArray:'4 6'}).addTo(map);
+  planeMarker = L.circleMarker([state.lat, state.lon], {radius:7, color:'#ffffff', weight:2, fillColor:'#0284c7', fillOpacity:1}).addTo(map);
+  riskCircle = L.circle([state.lat, state.lon], {radius:120000, color:'#0891b2', weight:1, fillColor:'#0891b2', fillOpacity:0.12}).addTo(map);
+}
+function updateMap(pred){
+  planeMarker.setLatLng([state.lat, state.lon]);
+  riskCircle.setLatLng([state.lat, state.lon]);
+  const color = pred.level==='high' ? '#dc2626' : pred.level==='med' ? '#c2760a' : '#0891b2';
+  riskCircle.setStyle({color:color, fillColor:color, fillOpacity:0.14});
+  riskCircle.setRadius(60000 + pred.risk*1300);
+}
+
+/* ================= CHARTS ================= */
+Chart.defaults.color = '#5b7d99';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size = 10;
+const gridOpt = {color:'rgba(2,132,199,0.08)'};
+
+function mkChart(ctx, datasets, extraScale){
+  return new Chart(ctx, {
+    type:'line',
+    data:{labels:series.labels, datasets},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      interaction:{intersect:false, mode:'index'},
+      plugins:{legend:{labels:{boxWidth:10, padding:10}}},
+      scales:Object.assign({
+        x:{grid:gridOpt, ticks:{maxTicksLimit:6}},
+        y:{grid:gridOpt}
+      }, extraScale||{})
+    }
+  });
+}
+let chartRisk, chartFuel, chartWx, chartInf;
+function initCharts(){
+  chartRisk = mkChart(document.getElementById('chartRisk'), [
+    {label:'Contrail Risk', data:series.risk, borderColor:'#0284c7', backgroundColor:'rgba(2,132,199,0.12)', fill:true, tension:0.35, pointRadius:0},
+    {label:'Climate Impact', data:series.climate, borderColor:'#dc2626', tension:0.35, pointRadius:0}
+  ]);
+  chartFuel = mkChart(document.getElementById('chartFuel'), [
+    {label:'Altitude (ft)', data:series.alt, borderColor:'#0891b2', tension:0.35, pointRadius:0, yAxisID:'y'},
+    {label:'Fuel Flow (%)', data:series.fuel, borderColor:'#c2760a', tension:0.35, pointRadius:0, yAxisID:'y1'}
+  ], {y:{grid:gridOpt, position:'left'}, y1:{position:'right', grid:{display:false}}});
+  chartWx = mkChart(document.getElementById('chartWx'), [
+    {label:'Temp (°C)', data:series.temp, borderColor:'#0284c7', tension:0.35, pointRadius:0},
+    {label:'Humidity (%)', data:series.hum, borderColor:'#059669', tension:0.35, pointRadius:0}
+  ]);
+  chartInf = mkChart(document.getElementById('chartInf'), [
+    {label:'Inference (ms)', data:series.inf, borderColor:'#0891b2', tension:0.35, pointRadius:0, yAxisID:'y'},
+    {label:'Confidence (%)', data:series.conf, borderColor:'#0b2946', tension:0.35, pointRadius:0, yAxisID:'y1'}
+  ], {y:{grid:gridOpt, position:'left'}, y1:{position:'right', grid:{display:false}}});
+}
+function pushSeries(s, pred){
+  series.labels.push(new Date().toLocaleTimeString().slice(0,8));
+  series.risk.push(pred.risk.toFixed(1));
+  series.climate.push(pred.climateImpact.toFixed(1));
+  series.alt.push(s.altitude);
+  series.fuel.push(s.fuelFlow.toFixed(2));
+  series.temp.push(s.temp.toFixed(1));
+  series.hum.push(s.humidity.toFixed(1));
+  series.inf.push(pred.inferenceMs.toFixed(1));
+  series.conf.push(pred.confidence.toFixed(1));
+  Object.keys(series).forEach(k=>{ if(series[k].length>seriesCap) series[k].shift(); });
+  [chartRisk,chartFuel,chartWx,chartInf].forEach(c=>c && c.update());
+}
+
+/* ================= RENDER: TICKER ================= */
+function renderTicker(s){
+  const items = [
+    ['Aircraft', 'N-EDGE-1', true],
+    ['Flight', 'CE-402', false],
+    ['Lat', s.lat.toFixed(3), false],
+    ['Lon', s.lon.toFixed(3), false],
+    ['Altitude', s.altitude.toLocaleString()+' ft', false],
+    ['Airspeed', Math.round(s.speed)+' km/h', false],
+    ['OAT', s.temp.toFixed(1)+'°C', false],
+    ['Humidity', s.humidity.toFixed(0)+'%', false],
+    ['Wind', Math.round(s.wind)+' km/h '+Math.round(s.windDir)+'°', false],
+    ['Fuel Remaining', s.fuelRemaining.toFixed(1)+'%', false],
+    ['Fuel Flow', s.fuelFlow.toFixed(1)+'%', false],
+  ];
+  document.getElementById('ticker').innerHTML = items.map(([l,v,hl])=>
+    `<div class="tick"><label>${l}</label><b class="${hl?'hl':''}">${v}</b></div>`).join('');
+}
+
+/* ================= RENDER: OVERVIEW ================= */
+function renderOverview(s, pred){
+  document.getElementById('riskNum').textContent = pred.risk.toFixed(0)+'%';
+  const badge = document.getElementById('riskBadge');
+  badge.className = 'badge '+pred.level;
+  badge.textContent = pred.level==='high'?'HIGH RISK':pred.level==='med'?'MEDIUM RISK':'LOW RISK';
+  const bar = document.getElementById('riskBar');
+  bar.style.width = pred.risk+'%';
+  bar.style.background = pred.level==='high'?'var(--danger)':pred.level==='med'?'var(--amber)':'var(--safe)';
+
+  document.getElementById('persistNum').textContent = pred.persistence.toFixed(0)+' min';
+  document.getElementById('confNum').textContent = pred.confidence.toFixed(0)+'%';
+  document.getElementById('infNum').textContent = pred.inferenceMs.toFixed(1)+' ms';
+
+  document.getElementById('explainBox').innerHTML = buildExplanation(s,pred).map(l=>
+    `<div class="explain-line"><span class="explain-dot">▸</span><span>${l}</span></div>`).join('');
+
+  document.getElementById('s-alt').textContent = s.altitude.toLocaleString()+' ft';
+  document.getElementById('s-temp').textContent = s.temp.toFixed(1)+'°C';
+  document.getElementById('s-hum').textContent = s.humidity.toFixed(0)+'%';
+  document.getElementById('s-wind').textContent = Math.round(s.wind)+' km/h';
+
+  renderISSR(s, pred);
+}
+
+/* ================= RENDER: DECISION ================= */
+function renderDecision(decision){
+  const grid = document.getElementById('optionsGrid');
+  grid.innerHTML = decision.opts.map(o=>{
+    const isBest = o===decision.best;
+    return `<div class="opt ${isBest?'rec':''}">
+      ${isBest?'<div class="opt-tag">RECOMMENDED</div>':''}
+      <h4>${o.label}</h4>
+      <div class="opt-row"><span>Fuel Increase</span><b>${o.fuelDelta===0?'0%':'+'+o.fuelDelta.toFixed(2)+'%'}</b></div>
+      <div class="opt-row"><span>Contrail Risk After</span><b>${o.riskAfter.toFixed(0)}%</b></div>
+      <div class="opt-row"><span>Risk Reduction</span><b>${o.reduction.toFixed(0)} pts</b></div>
+    </div>`;
+  }).join('');
+
+  const b = decision.best;
+  document.getElementById('recBanner').innerHTML =
+    b.label==='Maintain Current Path'
+    ? `<b>Recommendation: Maintain Current Path.</b> Contrail risk is already low enough that no altitude or route change is justified.`
+    : `<b>Recommendation: ${b.label}.</b> This reduces contrail formation by ~${b.reduction.toFixed(0)} points while increasing fuel burn by only ${b.fuelDelta.toFixed(2)}%.`;
+}
+
+/* ================= RENDER: IMPACT ================= */
+function renderImpact(pred, decision){
+  const b = decision.best;
+  document.getElementById('impCurrent').textContent = pred.climateImpact.toFixed(0)+'%';
+  const optimImpact = clamp(pred.climateImpact * (b.riskAfter/Math.max(pred.risk,1)), 0, 100);
+  document.getElementById('impOptim').textContent = optimImpact.toFixed(0)+'%';
+  document.getElementById('impBarCurrent').style.width = pred.climateImpact+'%';
+  document.getElementById('impBarOptim').style.width = optimImpact+'%';
+  document.getElementById('impReduction').textContent = clamp(pred.climateImpact-optimImpact,0,100).toFixed(0)+'%';
+  document.getElementById('impFuel').textContent = '+'+b.fuelDelta.toFixed(2)+'%';
+  document.getElementById('impCo2').textContent = (state.fuelFlow*84).toFixed(0)+' kg';
+}
+
+/* ================= RENDER: MONITOR ================= */
+function renderMonitor(pred){
+  document.getElementById('m-cpu').textContent = rand(14,29).toFixed(0)+'%';
+  document.getElementById('m-mem').textContent = rand(118,176).toFixed(0)+' MB';
+  document.getElementById('m-power').textContent = rand(2.8,4.6).toFixed(1)+' W';
+  document.getElementById('m-fps').textContent = Math.round(1000/pred.inferenceMs)+' pred/s';
+  document.getElementById('vsEdge').textContent = pred.inferenceMs.toFixed(0)+' ms';
+  const cloudMs = rand(260,360);
+  document.getElementById('vsCloud').textContent = cloudMs.toFixed(0)+' ms';
+  const dropped = Math.random() < 0.18;
+  document.getElementById('cloudStatus').textContent = dropped ? '⚠ Link degraded — packet loss' : 'Requires SATCOM link';
+  document.getElementById('cloudStatus').style.color = dropped ? '#f87171' : '';
+}
+
+/* ================= RENDER: HISTORY ================= */
+function pushHistory(s,pred,decision){
+  const entry = {
+    time:new Date().toLocaleTimeString(),
+    loc:`${s.lat.toFixed(2)}, ${s.lon.toFixed(2)}`,
+    risk:pred.risk.toFixed(0)+'%',
+    action:decision.best.label,
+    fuel: decision.best.fuelDelta===0?'0%':'+'+decision.best.fuelDelta.toFixed(2)+'%',
+    climate:pred.climateImpact.toFixed(0)+'%'
+  };
+  history.unshift(entry);
+  if(history.length>MAX_HISTORY) history.pop();
+  const body = document.getElementById('historyBody');
+  body.innerHTML = history.slice(0,60).map(e=>
+    `<tr><td>${e.time}</td><td>${e.loc}</td><td>${e.risk}</td><td>${e.action}</td><td>${e.fuel}</td><td>${e.climate}</td></tr>`
+  ).join('');
+}
+
+document.getElementById('exportCsv').addEventListener('click', ()=>{
+  const header = 'Time,Location,ContrailRisk,Action,FuelDelta,ClimateImpact\n';
+  const rows = history.map(e=>[e.time,e.loc,e.risk,e.action,e.fuel,e.climate].join(',')).join('\n');
+  const blob = new Blob([header+rows], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'contrail_edge_flight_history.csv';
+  a.click();
+});
+
+document.getElementById('explainBtn').addEventListener('click', ()=>{
+  document.querySelector('[data-tab="overview"]').click();
+});
+document.getElementById('compareBtn').addEventListener('click', ()=>{
+  document.querySelector('[data-tab="monitor"]').click();
+});
+
+/* ================= TAB SWITCHING ================= */
+document.querySelectorAll('.tabbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tabbtn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='map' && map) setTimeout(()=>map.invalidateSize(), 50);
+  });
+});
+
+/* ================= SIMULATION LOOP ================= */
+function stepFlight(){
+  routeProgress += 0.012;
+  if(routeProgress>1) routeProgress = 0.02;
+  const segCount = route.length-1;
+  const segF = routeProgress*segCount;
+  const segI = Math.min(Math.floor(segF), segCount-1);
+  const t = segF-segI;
+  const p0 = route[segI], p1 = route[segI+1];
+  state.lat = p0.lat + (p1.lat-p0.lat)*t;
+  state.lon = p0.lon + (p1.lon-p0.lon)*t;
+
+  // slow random-walk sensor drift
+  state.altitude = clamp(state.altitude + rand(-150,150), 31000, 39000);
+  state.temp = clamp(state.temp + rand(-1.2,1.2), -68, -35);
+  state.humidity = clamp(state.humidity + rand(-3.5,3.5), 20, 98);
+  state.wind = clamp(state.wind + rand(-4,4), 10, 140);
+  state.windDir = (state.windDir + rand(-3,3) + 360)%360;
+  state.speed = clamp(state.speed + rand(-8,8), 800, 900);
+  state.fuelRemaining = clamp(state.fuelRemaining - rand(0.05,0.15), 5, 100);
+  state.fuelFlow = clamp(100 + rand(-1,1), 96, 104);
+}
+
+function tick(){
+  tickCount++;
+  stepFlight();
+  const pred = runEdgeInference(state);
+  const decision = buildOptions(state, pred);
+  if(decision.best.fuelDelta>0){ state.fuelFlow = 100+decision.best.fuelDelta; }
+
+  renderTicker(state);
+  renderOverview(state, pred);
+  renderDecision(decision);
+  renderImpact(pred, decision);
+  renderMonitor(pred);
+  pushHistory(state, pred, decision);
+  pushSeries(state, pred);
+  updateMap(pred);
+}
+
+initMap();
+initCharts();
+tick();
+setInterval(tick, 3000);
+</script>
+</body>
+</html>
